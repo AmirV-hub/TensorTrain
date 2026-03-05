@@ -1,0 +1,6 @@
+.vscode
+
+.venv
+uv.lock
+__pycache__
+.Python
