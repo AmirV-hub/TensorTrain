@@ -20,14 +20,10 @@ class TensorTrain:
         ndim: int
             Размерность
         """
-        if other is not None:
-            self.rank = other.rank.copy()
-            self.cores = [core.clone() for core in other.cores]
-            self.ndim = other.ndim
-        else:
-            self.rank = []
-            self.cores = []
-            self.ndim: int = 0
+        self.rank = []
+        self.cores = []
+        self.shape = []
+        self.ndim = 0
         
     def __str__(self) -> str:
         output_lines = []
@@ -46,7 +42,6 @@ class TensorTrain:
         output_lines.append(")")
 
         return "\n".join(output_lines)
-
 
     @staticmethod
     def truncation_rank(S: torch.Tensor, delta: float) -> int:
@@ -128,6 +123,29 @@ class TensorTrain:
 
         return result
 
+    @staticmethod
+    def dot_product(first: 'TensorTrain', second: 'TensorTrain') -> float:
+        if first.shape != second.shape:
+            raise ValueError(
+                f"Невозможно вычислить скалярное произведение: у тензоров разные размерности {first.shape} и {second.shape}"
+            )
+  
+        v = torch.zeros(first.rank[0] * second.rank[0], first.rank[1] * second.rank[1])
+        for i_1 in range(0, first.shape[0]):
+            v += torch.kron(first.cores[0][:, i_1, :], second.cores[0][:, i_1, :])
+        
+        for k in range(1, first.ndim):
+            v_new = torch.zeros(first.rank[k] * second.rank[k], first.rank[k + 1] * second.rank[k + 1])
+            for i_k in range(0, first.shape[k]):
+                v_new += v @ torch.kron(first.cores[k][:, i_k, :], second.cores[k][:, i_k, :])
+
+            v = v_new
+
+        return v
+    
+    @staticmethod
+    def frobenius_norm(A: 'TensorTrain') -> float:
+        return math.sqrt(TensorTrain.dot_product(A, A))
 
     def round(self, accuracy: float):
         pass
@@ -153,5 +171,6 @@ def compute_error(A : torch.Tensor, G: TensorTrain) -> None:
 
 
 if __name__ == '__main__':
-    A = torch.rand(3, 3)
-    print(A.__str__())
+    A = torch.rand(4, 4)
+    TT_A = TensorTrain()
+    TT_A.decompose(A, 0.001)
